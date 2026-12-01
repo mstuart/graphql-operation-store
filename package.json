@@ -23,7 +23,7 @@
     "@types/node": "^22.20.1",
     "graphql": "^16.9.0",
     "typescript": "^5.0.0",
-    "ultracite": "7.10.2"
+    "ultracite": "7.12.4"
   },
   "peerDependencies": {
     "graphql": ">=16.0.0"
