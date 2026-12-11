@@ -184,6 +184,9 @@ And produces a manifest JSON:
 }
 ```
 
+The optional `name` comes from the first named operation definition. Documents
+without a named operation or with invalid GraphQL syntax still receive a hash.
+
 ## API
 
 ### `createOperationStore(opts: StoreOptions): OperationStore`

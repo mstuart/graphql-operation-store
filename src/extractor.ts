@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { glob, readFile, writeFile } from "node:fs/promises";
+import { GraphQLError, Kind, parse } from "graphql";
 import type { OperationManifest, OperationRecord } from "./types.js";
 
 const GQL_TAG_PATTERN = /gql\s*`([^`]+)`/g;
-const OPERATION_NAME_PATTERN = /(?:query|mutation|subscription)\s+(\w+)/;
 
 async function globFiles(pattern: string): Promise<string[]> {
   const files: string[] = [];
@@ -73,11 +73,25 @@ function addOperation(
     return;
   }
 
-  const nameMatch = document.match(OPERATION_NAME_PATTERN);
+  let name: string | undefined;
+  try {
+    const { definitions } = parse(document, { noLocation: true });
+    for (const definition of definitions) {
+      if (definition.kind === Kind.OPERATION_DEFINITION && definition.name) {
+        name = definition.name.value;
+        break;
+      }
+    }
+  } catch (error) {
+    // Names are optional metadata. Keep the original document when it cannot be parsed.
+    if (!(error instanceof GraphQLError)) {
+      throw error;
+    }
+  }
 
   seen.set(hash, {
     document,
     hash,
-    name: nameMatch?.[1],
+    name,
   });
 }

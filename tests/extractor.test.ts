@@ -90,4 +90,37 @@ const CREATE_USER = gql\`mutation CreateUser { createUser { id } }\`;
       await rm(dir, { recursive: true });
     }
   });
+
+  it("derives names from operation definitions and preserves document hashes", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "extractor-"));
+    try {
+      const named =
+        "# query Example from a comment\nquery GetProduct { product { id } }";
+      const anonymous = '{ search(term: "query example") { id } }';
+      const incomplete = "query Incomplete {";
+      await Promise.all([
+        writeFile(join(dir, "named.graphql"), named, "utf-8"),
+        writeFile(join(dir, "anonymous.graphql"), anonymous, "utf-8"),
+        writeFile(join(dir, "incomplete.graphql"), incomplete, "utf-8"),
+      ]);
+
+      const manifest = await extractOperations({
+        output: join(dir, "manifest.json"),
+        patterns: [join(dir, "*.graphql")],
+      });
+      const byDocument = new Map(
+        manifest.operations.map((operation) => [operation.document, operation])
+      );
+
+      assert.equal(byDocument.size, 3);
+      assert.equal(byDocument.get(named)?.name, "GetProduct");
+      assert.equal(byDocument.get(anonymous)?.name, undefined);
+      assert.equal(byDocument.get(incomplete)?.name, undefined);
+      for (const document of [named, anonymous, incomplete]) {
+        assert.equal(byDocument.get(document)?.hash, sha256(document));
+      }
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
 });
