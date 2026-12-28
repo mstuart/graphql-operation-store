@@ -33,3 +33,35 @@ for (const initial of ["missing", "invalid JSON"]) {
     }
   });
 }
+
+it("never exposes partial manifest state after an invalid operation", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "file-storage-"));
+  const path = join(dir, "manifest.json");
+  const storage = new FileStorage(path);
+  try {
+    await writeFile(
+      path,
+      JSON.stringify({
+        operations: [{ document: "query { partial }", hash: "partial" }, null],
+        version: 1,
+      })
+    );
+    await assert.rejects(storage.get("partial"), {
+      message: "Manifest operations require a hash and document",
+      name: "TypeError",
+    });
+    await writeFile(
+      path,
+      JSON.stringify({
+        operations: [{ document: "query { complete }", hash: "complete" }],
+        version: 1,
+      })
+    );
+    assert.deepEqual(
+      await Promise.all([storage.get("complete"), storage.has("partial")]),
+      ["query { complete }", false]
+    );
+  } finally {
+    await rm(dir, { force: true, recursive: true });
+  }
+});
