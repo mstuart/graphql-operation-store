@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { glob, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { GraphQLError, Kind, parse } from "graphql";
 import type { OperationManifest, OperationRecord } from "./types.js";
 
@@ -7,8 +8,10 @@ const GQL_TAG_PATTERN = /gql\s*`([^`]+)`/g;
 
 async function globFiles(pattern: string): Promise<string[]> {
   const files: string[] = [];
-  for await (const filePath of glob(pattern)) {
-    files.push(filePath);
+  for await (const entry of glob(pattern, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      files.push(join(entry.parentPath, entry.name));
+    }
   }
   return files;
 }

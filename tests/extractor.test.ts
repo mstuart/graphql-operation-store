@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -86,6 +86,27 @@ const CREATE_USER = gql\`mutation CreateUser { createUser { id } }\`;
       });
 
       assert.equal(manifest.operations.length, 1);
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
+  it("extracts source files even when a glob also matches directories", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "extractor-"));
+    try {
+      const nested = join(dir, "nested");
+      await mkdir(nested);
+      await writeFile(join(nested, "hello.graphql"), "query Hello { hello }");
+
+      const manifest = await extractOperations({
+        output: join(dir, "manifest.json"),
+        patterns: [join(dir, "**/*")],
+      });
+
+      assert.deepEqual(
+        manifest.operations.map(({ name }) => name),
+        ["Hello"]
+      );
     } finally {
       await rm(dir, { recursive: true });
     }
