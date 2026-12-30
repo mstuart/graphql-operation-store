@@ -222,7 +222,9 @@ Returns Express/Connect middleware.
 
 ### `extractOperations(opts: ExtractOptions): Promise<OperationManifest>`
 
-Scans source files and produces an operation manifest.
+Scans source files and produces an operation manifest. Matching paths are
+deduplicated and scanned in sorted path order, so reordering or overlapping the
+input patterns does not change the manifest.
 
 ## License
 
