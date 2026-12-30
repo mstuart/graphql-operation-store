@@ -91,6 +91,50 @@ const CREATE_USER = gql\`mutation CreateUser { createUser { id } }\`;
     }
   });
 
+  it("ignores blank GraphQL sources and blank tagged templates", async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), "extractor-"));
+    t.after(() => rm(dir, { recursive: true }));
+    await writeFile(join(dir, "blank.graphql"), " \n\t");
+    await writeFile(
+      join(dir, "mixed.ts"),
+      "const a = gql`  `; const b = gql`query Live { hello }`;"
+    );
+
+    const manifest = await extractOperations({
+      output: join(dir, "manifest.json"),
+      patterns: [join(dir, "*.{graphql,ts}")],
+    });
+
+    assert.deepEqual(
+      manifest.operations.map(({ name }) => name),
+      ["Live"]
+    );
+  });
+
+  it("does not extract templates tagged by longer identifiers ending in gql", async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), "extractor-"));
+    t.after(() => rm(dir, { recursive: true }));
+    const source = join(dir, "tags.ts");
+    await writeFile(
+      source,
+      [
+        "const one = notgql`query Ignored { hello }`;",
+        "const two = $gql`query AlsoIgnored { hello }`;",
+        "const three = gql`query Live { hello }`;",
+      ].join("\n")
+    );
+
+    const manifest = await extractOperations({
+      output: join(dir, "manifest.json"),
+      patterns: [source],
+    });
+
+    assert.deepEqual(
+      manifest.operations.map(({ name }) => name),
+      ["Live"]
+    );
+  });
+
   it("writes identical manifests when input patterns are reordered", async (t) => {
     const dir = await mkdtemp(join(tmpdir(), "extractor-"));
     t.after(() => rm(dir, { recursive: true }));
