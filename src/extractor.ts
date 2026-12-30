@@ -1,19 +1,19 @@
 import { createHash } from "node:crypto";
 import { glob, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { resolve } from "node:path";
 import { GraphQLError, Kind, parse } from "graphql";
 import type { OperationManifest, OperationRecord } from "./types.js";
 
 const GQL_TAG_PATTERN = /gql\s*`([^`]+)`/g;
 
-async function globFiles(pattern: string): Promise<string[]> {
-  const files: string[] = [];
-  for await (const entry of glob(pattern, { withFileTypes: true })) {
+async function globFiles(patterns: string[]): Promise<string[]> {
+  const files = new Set<string>();
+  for await (const entry of glob(patterns, { withFileTypes: true })) {
     if (!entry.isDirectory()) {
-      files.push(join(entry.parentPath, entry.name));
+      files.add(resolve(entry.parentPath, entry.name));
     }
   }
-  return files;
+  return Array.from(files).sort();
 }
 
 export interface ExtractOptions {
@@ -26,9 +26,9 @@ export async function extractOperations(
 ): Promise<OperationManifest> {
   const seen = new Map<string, OperationRecord>();
 
-  const fileGroups = await Promise.all(opts.patterns.map(globFiles));
+  const filePaths = await globFiles(opts.patterns);
   const files = await Promise.all(
-    fileGroups.flat().map(async (filePath) => ({
+    filePaths.map(async (filePath) => ({
       content: await readFile(filePath, "utf-8"),
       filePath,
     }))

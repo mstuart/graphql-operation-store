@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -89,6 +89,29 @@ const CREATE_USER = gql\`mutation CreateUser { createUser { id } }\`;
     } finally {
       await rm(dir, { recursive: true });
     }
+  });
+
+  it("writes identical manifests when input patterns are reordered", async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), "extractor-"));
+    t.after(() => rm(dir, { recursive: true }));
+    const first = join(dir, "a.graphql");
+    const second = join(dir, "b.graphql");
+    const output = join(dir, "manifest.json");
+    await writeFile(first, "query A { hello }");
+    await writeFile(second, "query B { hello }");
+
+    await extractOperations({ output, patterns: [first, second] });
+    const original = await readFile(output, "utf-8");
+    const manifest = await extractOperations({
+      output,
+      patterns: [second, first, join(dir, "*.graphql")],
+    });
+
+    assert.deepEqual(
+      manifest.operations.map(({ name }) => name),
+      ["A", "B"]
+    );
+    assert.equal(await readFile(output, "utf-8"), original);
   });
 
   it("extracts source files even when a glob also matches directories", async () => {
