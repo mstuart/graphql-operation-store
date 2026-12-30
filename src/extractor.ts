@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { GraphQLError, Kind, parse } from "graphql";
 import type { OperationManifest, OperationRecord } from "./types.js";
 
-const GQL_TAG_PATTERN = /gql\s*`([^`]+)`/g;
+const GQL_TAG_PATTERN = /(?<![$\p{ID_Continue}\u200c\u200d])gql\s*`([^`]+)`/gu;
 
 async function globFiles(patterns: string[]): Promise<string[]> {
   const files = new Set<string>();
@@ -60,10 +60,7 @@ function extractGqlTags(
 ): void {
   // Match gql`...` template literals (no interpolation support)
   for (const match of content.matchAll(GQL_TAG_PATTERN)) {
-    const doc = match[1].trim();
-    if (doc) {
-      addOperation(seen, doc);
-    }
+    addOperation(seen, match[1].trim());
   }
 }
 
@@ -71,6 +68,9 @@ function addOperation(
   seen: Map<string, OperationRecord>,
   document: string
 ): void {
+  if (!document) {
+    return;
+  }
   const hash = createHash("sha256").update(document).digest("hex");
   if (seen.has(hash)) {
     return;
