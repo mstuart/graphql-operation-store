@@ -155,4 +155,25 @@ describe("OperationStore", () => {
     const store = createOperationStore({ mode: "strict", storage });
     assert.ok(store instanceof OperationStore);
   });
+
+  it("rejects conflicting operation IDs without modifying storage", async () => {
+    const storage = new MemoryStorage();
+    const store = createOperationStore({ mode: "strict", storage });
+    await storage.set("known", "query { previous }");
+
+    await assert.rejects(
+      store.loadManifest({
+        operations: [
+          { document: "query { newOperation }", hash: "new" },
+          { document: "query { first }", hash: "known" },
+          { document: "query { second }", hash: "known" },
+        ],
+        version: 1,
+      }),
+      { message: "Conflicting documents for manifest operation known" }
+    );
+
+    assert.equal(await store.resolve("known"), "query { previous }");
+    assert.equal(await store.resolve("new"), null);
+  });
 });

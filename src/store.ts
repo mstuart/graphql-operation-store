@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { collectManifestOperations } from "./manifest.ts";
 import type { OperationManifest, Storage } from "./types.js";
 
 export interface StoreOptions {
@@ -16,8 +17,11 @@ export class OperationStore {
   }
 
   async loadManifest(manifest: OperationManifest): Promise<void> {
+    const operations = collectManifestOperations(manifest.operations);
     await Promise.all(
-      manifest.operations.map((op) => this.storage.set(op.hash, op.document))
+      Array.from(operations, ([hash, document]) =>
+        this.storage.set(hash, document)
+      )
     );
   }
 
