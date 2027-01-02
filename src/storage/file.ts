@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { collectManifestOperations } from "../manifest.ts";
 import type { Storage } from "../types.js";
 
 export class FileStorage implements Storage {
@@ -29,21 +30,7 @@ export class FileStorage implements Storage {
   private async load(): Promise<void> {
     const raw = await readFile(this.manifestPath, "utf-8");
     const manifest = JSON.parse(raw) as { operations?: unknown } | null;
-    if (!Array.isArray(manifest?.operations)) {
-      throw new TypeError(
-        "Operation manifest must contain an operations array"
-      );
-    }
-
-    const map = new Map<string, string>();
-    for (const entry of manifest.operations) {
-      const op = entry as { hash?: unknown; document?: unknown } | null;
-      if (typeof op?.hash !== "string" || typeof op.document !== "string") {
-        throw new TypeError("Manifest operations require a hash and document");
-      }
-      map.set(op.hash, op.document);
-    }
-    this.map = map;
+    this.map = collectManifestOperations(manifest?.operations);
   }
 
   async get(hash: string): Promise<string | null> {

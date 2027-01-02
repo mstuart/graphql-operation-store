@@ -65,3 +65,27 @@ it("never exposes partial manifest state after an invalid operation", async () =
     await rm(dir, { force: true, recursive: true });
   }
 });
+
+it("rejects conflicting duplicates and accepts identical repeats on retry", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "file-storage-"));
+  t.after(() => rm(dir, { force: true, recursive: true }));
+  const path = join(dir, "manifest.json");
+  const storage = new FileStorage(path);
+  const original = { document: "query { first }", hash: "known" };
+  await writeFile(
+    path,
+    JSON.stringify({
+      operations: [original, { ...original, document: "query { second }" }],
+      version: 1,
+    })
+  );
+  await assert.rejects(storage.get("known"), {
+    message: "Conflicting documents for manifest operation known",
+  });
+
+  await writeFile(
+    path,
+    JSON.stringify({ operations: [original, original], version: 1 })
+  );
+  assert.equal(await storage.get("known"), original.document);
+});
